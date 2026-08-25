@@ -32,11 +32,17 @@ else:
     if st.sidebar.button("جلب البيانات"):
         try:
             import yfinance as yf
-            raw = yf.download(symbol, interval=interval, period=period, progress=False)
+            raw = yf.download(symbol, interval=interval, period=period, progress=False, auto_adjust=True)
+            if raw.empty:
+                raise ValueError("لم يتم إرجاع أي بيانات (تأكد من صحة الرمز، أو أن Yahoo Finance حدّ عدد الطلبات مؤقتًا - أعد المحاولة بعد دقيقة)")
             raw = raw.reset_index()
-            raw.columns = [str(c).lower() for c in raw.columns]
+            if isinstance(raw.columns, pd.MultiIndex):
+                raw.columns = [str(c[0]).lower() for c in raw.columns]
+            else:
+                raw.columns = [str(c).lower() for c in raw.columns]
             time_col = "datetime" if "datetime" in raw.columns else "date"
-            df = raw.rename(columns={time_col: "time"})[["time", "open", "high", "low", "close", "volume"]]
+            keep = ["time", "open", "high", "low", "close"] + (["volume"] if "volume" in raw.columns else [])
+            df = raw.rename(columns={time_col: "time"})[keep]
             st.session_state["df"] = df
         except Exception as e:
             st.sidebar.error(f"فشل الجلب: {e}")
